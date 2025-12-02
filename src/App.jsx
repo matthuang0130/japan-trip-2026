@@ -4,7 +4,8 @@ import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "firebase/auth";
 import { getFirestore, doc, onSnapshot, setDoc, collection } from "firebase/firestore";
 
-// --- Firebase Setup (已填入您的設定) ---
+// --- Firebase Setup ---
+// 直接使用您提供的設定，確保在任何環境都能運作
 const firebaseConfig = {
   apiKey: "AIzaSyD1YMYBnvRlRTzO5h2LD2y2_lDpAwRZeWs",
   authDomain: "my-trip-2026-d7524.firebaseapp.com",
@@ -282,8 +283,6 @@ const TripSettingsModal = ({ isOpen, currentSettings, onClose, onSave, onExport,
   const [settings, setSettings] = useState(currentSettings);
   const [importData, setImportData] = useState("");
   const [showImport, setShowImport] = useState(false);
-  const [showExport, setShowExport] = useState(false);
-  const [exportString, setExportString] = useState("");
 
   useEffect(() => {
     setSettings(currentSettings);
@@ -297,15 +296,6 @@ const TripSettingsModal = ({ isOpen, currentSettings, onClose, onSave, onExport,
       ...prev,
       [name]: name === 'totalDays' ? parseInt(value) || 1 : value
     }));
-  };
-
-  const handleCopyExport = () => {
-      navigator.clipboard.writeText(exportString)
-        .then(() => alert("行程資料已複製！"))
-        .catch(() => {
-            // Fallback: user manually copy
-            alert("自動複製失敗，請手動選取文字框內容複製。");
-        });
   };
 
   return (
@@ -356,66 +346,32 @@ const TripSettingsModal = ({ isOpen, currentSettings, onClose, onSave, onExport,
                Use this to backup your trip data or transfer it to another device.
              </p>
              
-             {/* Export Section */}
-             {!showExport ? (
-                <button 
-                    onClick={() => {
-                        const data = onExport(); // Get string
-                        setExportString(data);
-                        setShowExport(true);
-                        setShowImport(false);
-                    }}
-                    className="w-full px-4 py-2 border-2 border-black font-bold hover:bg-gray-50 flex items-center justify-center gap-2"
-                >
-                    <Copy size={16} /> EXPORT DATA (BACKUP)
-                </button>
-             ) : (
-                <div className="space-y-2 animate-fade-in mb-4 p-2 bg-gray-50 border border-gray-200">
-                    <label className="text-[10px] font-bold uppercase text-gray-500">Copy the code below:</label>
-                    <textarea 
-                        readOnly
-                        value={exportString}
-                        className="w-full h-24 border-2 border-black p-2 text-xs font-mono focus:outline-none bg-white"
-                        onClick={(e) => e.target.select()}
-                    />
-                    <div className="flex gap-2">
-                        <button 
-                            onClick={() => setShowExport(false)}
-                            className="px-3 py-2 border border-black text-xs font-bold bg-white"
-                        >
-                            CLOSE
-                        </button>
-                        <button 
-                            onClick={handleCopyExport}
-                            className="flex-1 px-3 py-2 bg-black text-white text-xs font-bold hover:bg-gray-800"
-                        >
-                            COPY TO CLIPBOARD
-                        </button>
-                    </div>
-                </div>
-             )}
+             <button 
+                onClick={onExport}
+                className="w-full px-4 py-2 border-2 border-black font-bold hover:bg-gray-50 flex items-center justify-center gap-2"
+              >
+                <Copy size={16} /> EXPORT DATA (BACKUP)
+             </button>
              
-             {/* Import Section */}
              {!showImport ? (
                <button 
-                  onClick={() => { setShowImport(true); setShowExport(false); }}
+                  onClick={() => setShowImport(true)}
                   className="w-full px-4 py-2 border-2 border-black text-gray-600 font-bold hover:bg-gray-50 flex items-center justify-center gap-2"
                 >
                   <Cloud size={16} /> IMPORT DATA
                </button>
              ) : (
-               <div className="space-y-2 animate-fade-in p-2 bg-gray-50 border border-gray-200">
-                 <label className="text-[10px] font-bold uppercase text-gray-500">Paste backup code here:</label>
+               <div className="space-y-2 animate-fade-in">
                  <textarea 
                    value={importData}
                    onChange={(e) => setImportData(e.target.value)}
                    placeholder="Paste your backup data here..."
-                   className="w-full h-24 border-2 border-black p-2 text-xs font-mono focus:outline-none bg-white"
+                   className="w-full h-24 border-2 border-black p-2 text-xs font-mono focus:outline-none"
                  />
                  <div className="flex gap-2">
                     <button 
                       onClick={() => setShowImport(false)}
-                      className="px-3 py-2 border border-black text-xs font-bold bg-white"
+                      className="px-3 py-2 border border-black text-xs font-bold"
                     >
                       CANCEL
                     </button>
@@ -641,8 +597,19 @@ const DayCard = ({ day, title, location, dateStr, weekDay, activities, tags, isO
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col items-end gap-2">
                {isOpen ? <ChevronUp size={20} strokeWidth={3} /> : <ChevronDown size={20} strokeWidth={3} />}
+               
+               {/* Cover Image Edit Button */}
+               {isEditMode && (
+                 <button 
+                   onClick={(e) => { e.stopPropagation(); onEditCoverClick(day, backgroundImageUrl); }}
+                   className="p-1.5 bg-black text-white rounded-full hover:bg-pink-600 shadow-md transition-colors"
+                   title="Change Cover Image"
+                 >
+                   <ImageIcon size={14} />
+                 </button>
+               )}
             </div>
           </div>
         </div>
@@ -1012,40 +979,9 @@ export default function App() {
       coverTexts
     };
     const dataStr = JSON.stringify(data);
-    
-    const copyFallback = (text) => {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      textArea.style.top = "0";
-      textArea.style.left = "0";
-      textArea.style.position = "fixed";
-      textArea.style.opacity = "0";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      try {
-        const successful = document.execCommand('copy');
-        if (successful) {
-          alert("行程資料已複製到剪貼簿！請將代碼貼上到您的筆記軟體中備份。");
-        } else {
-          alert("複製失敗，請手動選取複製。");
-        }
-      } catch (err) {
-        alert("複製失敗，請重試。");
-      }
-      document.body.removeChild(textArea);
-    };
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(dataStr)
-        .then(() => alert("行程資料已複製到剪貼簿！請將代碼貼上到您的筆記軟體中備份。"))
-        .catch((err) => {
-            console.warn("Clipboard API failed, using fallback", err);
-            copyFallback(dataStr);
-        });
-    } else {
-        copyFallback(dataStr);
-    }
+    navigator.clipboard.writeText(dataStr)
+      .then(() => alert("行程資料已複製到剪貼簿！請將代碼貼上到您的筆記軟體中備份。"))
+      .catch(() => alert("複製失敗，請重試。"));
   };
 
   const handleImportData = (jsonString) => {
